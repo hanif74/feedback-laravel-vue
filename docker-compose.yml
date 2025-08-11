@@ -1,0 +1,71 @@
+services:
+    feedback_backend:
+        container_name: feedback_backend
+        build:
+            context: .
+            dockerfile: ./docker/laravel/Dockerfile
+        restart: unless-stopped
+        tty: true
+        environment:
+            SERVICE_NAME: backend
+            SERVICE_TAGS: dev
+            DB_HOST: feedback_postgres
+            DB_DATABASE: feedback_db
+            DB_USERNAME: hanif
+            DB_PASSWORD: hanifpass
+        working_dir: /var/www/
+        volumes:
+            - ./feedback-api/:/var/www/
+        networks:
+            - feedback-net
+
+    feedback_postgres:
+        image: postgis/postgis
+        container_name: feedback_postgres
+        restart: always
+        environment:
+            POSTGRES_USER: hanif
+            POSTGRES_PASSWORD: hanifpass
+            POSTGRES_DB: feedback_db
+            PGDATA: /var/lib/postgresql/data/pgdata/
+        ports:
+            - "5444:5432"
+        volumes:
+            - feedback_postgres_data:/var/lib/postgresql/data
+        networks:
+            - feedback-net
+
+    feedback_webserver:
+        container_name: feedback_webserver
+        depends_on:
+            - feedback_backend
+        build:
+            context: docker/nginx/
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        tty: true
+        ports:
+            - "80:80"
+        volumes:
+            - ./feedback-api/:/var/www/
+        networks:
+            - feedback-net
+
+    feedback_redis:
+        image: redis:latest
+        container_name: feedback_redis
+        restart: unless-stopped
+        volumes:
+            - feedback_redis_data:/data
+        ports:
+            - "6379:6379"
+        networks:
+            - feedback-net
+
+volumes:
+    feedback_postgres_data:
+    feedback_redis_data:
+
+networks:
+    feedback-net:
+        driver: bridge
